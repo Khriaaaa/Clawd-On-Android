@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 像素螃蟹图标：橙色身体 + 黑眼睛 + 白背景圆角 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <!-- 背景 -->
+    <path
+        android:fillColor="#FFF7EC"
+        android:pathData="M8,4 h32 a4,4 0 0 1 4,4 v32 a4,4 0 0 1 -4,4 h-32 a4,4 0 0 1 -4,-4 v-32 a4,4 0 0 1 4,-4 z" />
+    <!-- 身体 -->
+    <path
+        android:fillColor="#DE886D"
+        android:pathData="M14,18 h20 v14 h-20 z" />
+    <!-- 腿 -->
+    <path
+        android:fillColor="#DE886D"
+        android:pathData="M14,30 h3 v4 h-3 z M19,30 h3 v4 h-3 z M26,30 h3 v4 h-3 z M31,30 h3 v4 h-3 z" />
+    <!-- 钳子 -->
+    <path
+        android:fillColor="#DE886D"
+        android:pathData="M10,20 h4 v3 h-4 z M34,20 h4 v3 h-4 z" />
+    <!-- 眼睛 -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M18,22 h3 v4 h-3 z M27,22 h3 v4 h-3 z" />
+</vector>

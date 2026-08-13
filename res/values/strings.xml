@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Clawd</string>
+    <string name="accessibility_desc">检测你是否正在打字（只看有没有输入事件，不读取你打了什么字），打字时让 Clawd 切换到思考状态。</string>
+</resources>

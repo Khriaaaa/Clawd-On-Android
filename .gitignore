@@ -1,0 +1,27 @@
+# 构建产物
+output/
+.flat/
+.classes/
+.build-classes/
+.staging/
+*.apk
+
+# Python
+__pycache__/
+*.pyc
+
+# 签名密钥（严禁提交：公开 = 任何人都能用它伪造你的 APK 签名）
+debug.keystore
+*.keystore
+
+# 本地运行数据（余额快照、统计缓存、文件缓存）
+balance_snapshot.json
+.filecache.json
+stats.json
+stats_all.json
+
+# IDE / 系统
+.idea/
+.vscode/
+*.iml
+.DS_Store

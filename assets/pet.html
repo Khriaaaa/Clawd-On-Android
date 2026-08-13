@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body {
+    margin: 0; padding: 0;
+    background: transparent;
+    overflow: hidden;
+    width: 100%; height: 100%;
+  }
+  #stage {
+    width: 100%; height: 100%;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  #stage svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  /* 状态淡入淡出 */
+  #stage svg.enter {
+    animation: petFadeIn 0.25s ease-out;
+  }
+  @keyframes petFadeIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+  // 当前显示的 SVG 名（不含扩展名）
+  var currentName = null;
+
+  // Java 侧注入 SVG 内容后调用：window.renderSvg(name, svgText)
+  window.renderSvg = function(name, svgText) {
+    if (name === currentName) return;
+    currentName = name;
+    var stage = document.getElementById('stage');
+    stage.innerHTML = '';
+    var holder = document.createElement('div');
+    holder.style.width = '100%';
+    holder.style.height = '100%';
+    holder.innerHTML = svgText;
+    var svg = holder.querySelector('svg');
+    if (svg) {
+      svg.setAttribute('class', 'enter');
+      // 去掉硬编码宽高，铺满容器
+      svg.removeAttribute('width');
+      svg.removeAttribute('height');
+      svg.setAttribute('preserveAspectRatio', 'xMidYMax meet');
+    }
+    stage.appendChild(holder);
+  };
+
+  // 请求 Java 侧读取并注入指定 SVG
+  window.loadSvg = function(name) {
+    if (window.AndroidBridge && window.AndroidBridge.loadSvg) {
+      window.AndroidBridge.loadSvg(name);
+    }
+  };
+
+  // 静态状态（睡觉/发呆）暂停所有 SVG 动画，省 GPU 重绘
+  // Java 侧在进入 sleeping/idle 时调用 setAnimationsEnabled(false)，动态状态恢复 true
+  var animStyleEl = null;
+  window.setAnimationsEnabled = function(enabled) {
+    if (enabled) {
+      if (animStyleEl) { animStyleEl.remove(); animStyleEl = null; }
+    } else {
+      if (!animStyleEl) {
+        animStyleEl = document.createElement('style');
+        animStyleEl.textContent = '#stage * { animation-play-state: paused !important; }';
+        document.head.appendChild(animStyleEl);
+      }
+    }
+  };
+
+  // 初始：请求 idle 动画
+  window.loadSvg('clawd-idle-follow');
+</script>
+</body>
+</html>
