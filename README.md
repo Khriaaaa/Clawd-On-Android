@@ -1,6 +1,6 @@
 # Clawd on Desk (Android)
 
-把 Clawd 螃蟹桌宠搬到 Android 悬浮窗。它实时反映 OpenClaw 智能体的工作状态（思考 / 跑工具 / 打字 / 休息），并显示 DeepSeek 的缓存命中率与今日成本徽章。
+把 Clawd 螃蟹桌宠搬到 Android 悬浮窗。它实时反映 OpenClaw 智能体的工作状态（思考 / 跑工具 / 打字 / 休息），并显示通用缓存命中率徽章（不区分模型厂商）。
 
 本仓库是桌面版 [rullerzhou-afk/clawd-on-desk](https://github.com/rullerzhou-afk/clawd-on-desk)（AGPL-3.0）的 Android 移植版。Clawd 形象版权归 Anthropic。
 
@@ -9,7 +9,7 @@
 - `src/` — Android 悬浮窗服务（WebView 桌宠 + 状态机 + 徽章）
 - `assets/` — SVG 动效前端（pet.html + 50+ 状态动画）
 - `openclaw-plugin/` — OpenClaw 侧插件：把 agent 事件推送给桌宠（原版移植 + `CLAWD_HOST` 远程支持）
-- `compute_stats.py` — OpenClaw 侧统计脚本：算 DeepSeek 缓存命中率 / 成本 / 余额，喂给徽章
+- `compute_stats.py` — OpenClaw 侧统计脚本：算通用缓存命中率（所有模型）+ 缓存健康，喂给徽章
 - `build.sh` — 纯命令行构建（aapt2 + javac + d8 + apksigner）
 
 ## 快速开始
@@ -57,7 +57,7 @@ CLAWD_HOST=192.168.x.x  # 手机在局域网内的 IP
 
 ### 3. 配统计徽章（可选）
 
-`compute_stats.py` 读 OpenClaw 的 trajectory 日志，算缓存命中率与成本：
+`compute_stats.py` 读 OpenClaw 的 trajectory 日志，算通用缓存命中率与缓存健康度：
 
 ```bash
 # 默认读 ~/.openclaw，输出到 ~/.openclaw/clawd/
@@ -66,26 +66,28 @@ python3 compute_stats.py --all
 # 自定义环境
 OPENCLAW_SESSIONS_DIR=/path/to/sessions \
 OPENCLAW_STATS_DIR=/sdcard/OpenClaw/clawd \
-OPENCLAW_CONFIG=/path/to/openclaw.json \
 python3 compute_stats.py --all
 ```
 
 配一个 cron 每 10 分钟跑一次，App 徽章自动刷新。
 
-## 价格 / 命中率口径（重要）
+## 命中率口径（通用，不依赖任何供应商账单）
 
-**所有统计仅限 DeepSeek 模型**（`deepseek/` provider 及已知代理前缀如 `ywd/deepseek-ai/`）。其他模型（mimo、minimax、glm、gpt-oss、本地模型等）既不参与价格计算，也不参与命中率计算。
+**命中率对所有模型通用**（不再限 DeepSeek），完全依赖 OpenClaw 本地 trajectory 日志，因此不依赖供应商提供的账单/余额接口（OpenCode Go 等无细粒度账单的供应商也能算）：
 
-- **命中率** = 缓存命中 token ÷ (命中 + 未命中输入)，分模型（flash / pro）单独算，另有综合值
-- **价格**：按 DeepSeek 官方价（元 / 百万 token）：
+- **命中率** = 缓存命中 token ÷ (命中 + 未命中输入)，分模型各自单独算，另有综合值
+- 所有 token 取自 trajectory 的 `usage.input` / `usage.cacheRead`，口径稳定、可复现
 
-| 模型 | 缓存命中 | 输入未命中 | 输出 |
-|---|---|---|---|
-| deepseek-v4-flash | ¥0.02 | ¥1.0 | ¥2.0 |
-| deepseek-v4-pro | ¥0.025 | ¥3.0 | ¥6.0 |
+## 缓存健康（诊断命中率变化的工具）
 
-- **今日已用**：调 DeepSeek 官方 `/user/balance` 用余额差值法算（`OPENCLAW_CONFIG` 指向含 DeepSeek apiKey 的 openclaw.json）
-- 非 DeepSeek 模型一律 0 价，不虚增成本
+除命中率外，脚本还从 trajectory 的 `promptCache.observation` 提取**缓存断裂诊断**：
+
+- **broke 次数**：这段时间缓存断裂多少次（一次断裂 = 一次全量缓存重建，代价高）
+- **top_break_reasons**：最常导致缓存断裂的原因排行，例如：
+  - `system prompt digest changed` — 你改了注入文件（SOUL/AGENTS/记忆），系统提示词变了导致整条缓存作废
+  - `60 -> 57 tools` — 工具列表数量变化（开关插件/技能）导致缓存键变化
+
+这让命中率下滑变得可追根：是「真实使用场景变多」还是「某次配置/注入改动把缓存干废了」，一目了然。
 
 ## 协议
 

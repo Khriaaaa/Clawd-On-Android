@@ -28,6 +28,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Locale;
+import java.util.Iterator;
 
 /**
  * 悬浮窗服务：Clawd 螃蟹 + 状态机
@@ -43,7 +44,7 @@ public class OverlayService extends Service {
     private static final int WIN_H = 420;   // 悬浮窗高
 
     /**
-     * 是否显示右上角「命中率/成本」徽章。
+     * 是否显示右上角「命中率」徽章。
      * 该徽章读的是 OpenClaw 侧脚本（compute_stats.py）输出的 stats_all.json。
      * 默认路径 /sdcard/OpenClaw/clawd/stats_all.json，可通过 SharedPreferences
      * 键 stats_file 覆盖（适配 OpenClaw 安装在其他位置的用户）。
@@ -395,7 +396,7 @@ public class OverlayService extends Service {
         }
     }
 
-    /** 点击徽章弹出时间段选择对话框（显示命中率 + 成本） */
+    /** 点击徽章弹出时间段选择对话框（显示命中率） */
     private void showStatsDialog() {
         // 先读一次最新数据，用于对话框展示
         String[] labels = new String[WINDOWS.length];
@@ -411,10 +412,8 @@ public class OverlayService extends Service {
                 if (WINDOWS[i][0].equals(currentWindow)) checked = i;
                 if (w != null) {
                     double hit = w.optDouble("hit_rate", -1);
-                    double cny = w.optDouble("cost_cny", -1);
                     String hitStr = hit >= 0 ? String.format(Locale.US, "%.1f%%", hit * 100) : "--";
-                    String costStr = cny >= 0 ? String.format(Locale.US, "¥%.2f", cny) : "¥--";
-                    labels[i] = String.format("%s    %s · %s", WINDOWS[i][1], hitStr, costStr);
+                    labels[i] = String.format("%s    %s", WINDOWS[i][1], hitStr);
                 } else {
                     labels[i] = WINDOWS[i][1];
                 }
@@ -424,22 +423,8 @@ public class OverlayService extends Service {
         }
         AlertDialog.Builder b = new AlertDialog.Builder(this,
                 android.R.style.Theme_DeviceDefault_Dialog_Alert);
-        // 标题带官方今日已用 + 余额
-        String title = "命中率 · 成本";
-        try {
-            File f = new File(getStatsFile());
-            JSONObject root = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
-            double spend = root.optDouble("today_spend", -1);
-            JSONObject balance = root.optJSONObject("balance");
-            if (spend >= 0) {
-                title = "今日已用 ¥" + String.format(Locale.US, "%.2f", spend);
-                if (balance != null && balance.optDouble("total", -1) >= 0) {
-                    title += " · 余额 ¥" + String.format(Locale.US, "%.2f", balance.optDouble("total"));
-                }
-                title += "  · 命中率 · 成本";
-            }
-        } catch (Exception ignored) {}
-        b.setTitle(title);
+        // 标题
+        b.setTitle("命中率");
         b.setSingleChoiceItems(labels, checked, (dialog, which) -> {
             currentWindow = WINDOWS[which][0];
             refreshStats();
@@ -455,7 +440,7 @@ public class OverlayService extends Service {
         d.show();
     }
 
-    /** 每 10 分钟读一次 stats.json 刷新徽章（命中率/余额不需要高频刷新，降频省磁盘 IO） */
+    /** 每 10 分钟读一次 stats.json 刷新徽章（命中率不需要高频刷新，降频省磁盘 IO） */
     private void scheduleStatsRefresh() {
         statsHandler = new Handler();
         statsRunnable = new Runnable() {
@@ -481,24 +466,23 @@ public class OverlayService extends Service {
                     .optJSONObject(currentWindow);
             if (win == null) return;
             double hit = win.optDouble("hit_rate", -1);
-            // 分模型命中率
+            // 分模型命中率（通用：列出所有有数据的模型）
             JSONObject pmh = win.optJSONObject("per_model_hit");
-            Double fHit = null, pHit = null;
-            if (pmh != null) {
-                if (pmh.has("deepseek-v4-flash") && !pmh.isNull("deepseek-v4-flash"))
-                    fHit = pmh.optDouble("deepseek-v4-flash");
-                if (pmh.has("deepseek-v4-pro") && !pmh.isNull("deepseek-v4-pro"))
-                    pHit = pmh.optDouble("deepseek-v4-pro");
-            }
-            // 今日已用（官方余额差值，元）
-            double spend = root.optDouble("today_spend", -1);
-            // 紧凑格式：不带“今天/今日”前缀，直接 F/P 命中率 + 金额
             StringBuilder sb = new StringBuilder();
-            if (fHit != null) sb.append(String.format(Locale.US, "F%.1f%% ", fHit * 100));
-            if (pHit != null) sb.append(String.format(Locale.US, "P%.1f%% ", pHit * 100));
-            if (fHit == null && pHit == null && hit >= 0)
+            if (pmh != null) {
+                Iterator<String> it = pmh.keys();
+                while (it.hasNext()) {
+                    String mid = it.next();
+                    if (pmh.isNull(mid)) continue;
+                    double h = pmh.optDouble(mid, -1);
+                    if (h < 0) continue;
+                    // 短名：去掉 provider 前缀，只留最后一段模型名，便于徽章可读
+                    String shortName = mid.contains("/") ? mid.substring(mid.lastIndexOf('/') + 1) : mid;
+                    sb.append(String.format(Locale.US, "%s%.1f%% ", shortName, h * 100));
+                }
+            }
+            if (sb.length() == 0 && hit >= 0)
                 sb.append(String.format(Locale.US, "%.1f%% ", hit * 100));
-            if (spend >= 0) sb.append(String.format(Locale.US, "¥%.2f", spend));
             if (sb.length() == 0) sb.append("--");
             final String text = sb.toString().trim();
             if (badge != null) {
