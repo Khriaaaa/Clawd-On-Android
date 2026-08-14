@@ -4,6 +4,20 @@
 
 本仓库是桌面版 [rullerzhou-afk/clawd-on-desk](https://github.com/rullerzhou-afk/clawd-on-desk)（AGPL-3.0）的 Android 移植版。Clawd 形象版权归 Anthropic。
 
+## 效果预览
+
+<img src="assets/gif/hero.gif" alt="Clawd on Desk (Android) 演示" width="640">
+
+| Idle 待机 | Thinking 思考 | Typing 打字 |
+|---|---|---|
+| <img src="assets/gif/clawd-idle.gif" width="120"> | <img src="assets/gif/clawd-thinking.gif" width="120"> | <img src="assets/gif/clawd-typing.gif" width="120"> |
+
+| Building 构建 | Groove 单子代理 | Juggling 多子代理 |
+|---|---|---|
+| <img src="assets/gif/clawd-building.gif" width="120"> | <img src="assets/gif/clawd-headphones-groove.gif" width="120"> | <img src="assets/gif/clawd-juggling.gif" width="120"> |
+
+动图取自上游桌面版 [clawd-on-desk](https://github.com/rullerzhou-afk/clawd-on-desk) 的 `assets/gif/`（AGPL-3.0），与本项目 `assets/svg/` 各状态一一对应。
+
 ## 组成
 
 - `src/` — Android 悬浮窗服务（WebView 桌宠 + 状态机 + 徽章）
